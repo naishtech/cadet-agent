@@ -84,7 +84,8 @@ Detection is by content, not by configuration, so a repository needs no extra se
 | Format | Detection | Identifier extracted |
 |---|---|---|
 | Node TAP (this repo, `node --test`) | lines matching `^(ok|not ok) \d+ - (.+)$` | the test name, suffix-stripped |
-| JUnit XML (Unity UTF, most CI) | `<testcase ... name="..."` | the `name` attribute |
+| JUnit XML (most CI) | `<testcase ... name="..."` | the `name` attribute |
+| NUnit 3 XML (Unity `-testResults`, both test platforms) | `<test-case ... name="..."` | the `name` attribute |
 | Unity JSON (`unity test --format json`) | JSON with a `tests` array | each entry's `name` |
 
 Undeclared, unknown, or unparseable output yields an **empty** inventory, which is `unknown`, not
@@ -201,7 +202,7 @@ renders as an explicit gap rather than a plausible-looking row.
 
 | Area | Positive case | Negative case | Test file |
 |---|---|---|---|
-| Report extraction | TAP, JUnit XML, and Unity JSON each yield identifiers | unknown format yields empty inventory, status `unknown` | `harness-verify-acs.test.mjs` |
+| Report extraction | TAP, JUnit XML, NUnit 3 XML, and Unity JSON each yield identifiers | unknown format yields empty inventory, status `unknown` | `harness-verify-acs.test.mjs` |
 | Normalization | trailing suffix and whitespace collapse match | case difference does not match | `harness-verify-acs.test.mjs` |
 | Extraction bounds | report under the bound is fully read | oversized report marks inventory partial | `harness-verify-acs.test.mjs` |
 | Story parsing | AC ids and declared tests extracted | missing/duplicate AC id rejected naming the AC | `harness-verify-acs.test.mjs` |
