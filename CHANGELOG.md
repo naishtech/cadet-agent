@@ -13,6 +13,8 @@ Consumers should update `FrameworkManifest.json → frameworkVersion` in their i
 
 ## [Unreleased]
 
+## [0.65.3] — 2026-12-05
+
 ### Fixed
 - **A report in NUnit 3 XML was read as unknown, so every declared test looked missing.** Unity writes
   this document for `-testResults` on both test platforms, and its element is `test-case`, not JUnit's
