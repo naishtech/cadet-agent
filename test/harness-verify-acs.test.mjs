@@ -51,6 +51,25 @@ describe('parseTestInventory — formats', () => {
     assert.ok(inv.names.includes('Grid_DerivedFromMap_IsRectangular'));
   });
 
+  it('extracts names from NUnit 3 XML, the document Unity writes for -testResults', () => {
+    // Unity writes the whole document on one line, with `test-case` elements and the
+    // identifier in `name`. It is neither JUnit (`testcase`) nor TAP, so a PlayMode
+    // run's report was read as "unknown" and every declared test looked missing.
+    const xml = '<?xml version="1.0" encoding="utf-8"?>\r\n'
+      + '<test-run id="2" testcasecount="2" result="Passed" total="2" passed="1" failed="1">'
+      + '<test-suite type="TestSuite" id="1000" name="Dolven" fullname="Dolven">'
+      + '<test-suite type="TestFixture" id="1010" name="CardHandLayoutTests" fullname="CardHandLayoutTests">'
+      + '<test-case id="1021" name="CardLayout_TheNewestPassPlacesEveryCard" fullname="CardHandLayoutTests.CardLayout_TheNewestPassPlacesEveryCard" result="Passed" />'
+      + '<test-case id="1022" name="CardLayout_ASlotWithACardInFlightIsNotReused" fullname="CardHandLayoutTests.CardLayout_ASlotWithACardInFlightIsNotReused" result="Failed" />'
+      + '</test-suite></test-suite></test-run>';
+    const inv = parseTestInventory(xml);
+    assert.equal(inv.format, 'nunit');
+    assert.deepEqual(inv.names.sort(), [
+      'CardLayout_ASlotWithACardInFlightIsNotReused',
+      'CardLayout_TheNewestPassPlacesEveryCard',
+    ]);
+  });
+
   it('extracts names from Unity JSON output', () => {
     const json = JSON.stringify({
       tests: [

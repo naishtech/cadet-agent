@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs';
  * silently zero/passing).
  */
 
-export const INVENTORY_FORMATS = Object.freeze(['tap', 'junit', 'unity-json', 'unknown']);
+export const INVENTORY_FORMATS = Object.freeze(['tap', 'junit', 'nunit', 'unity-json', 'unknown']);
 
 export const COVERAGE_STATUSES = Object.freeze(['covered', 'missing', 'undeclared']);
 
@@ -99,6 +99,23 @@ export function parseTestInventory(
       }
     } catch {
       // Not JSON after all — fall through to the text formats.
+    }
+  }
+
+  // NUnit 3 XML: <test-case ... name="...">. This is the document Unity writes for
+  // `-testResults` on both test platforms, and it is neither JUnit (`testcase`) nor
+  // TAP. Checked before JUnit because the two element names differ by one hyphen and
+  // a NUnit document must not be read as an empty JUnit one.
+  if (/<test-case\b/i.test(body)) {
+    const names = [];
+    const re = /<test-case\b[^>]*?\bname\s*=\s*"([^"]*)"/gi;
+    let m;
+    while ((m = re.exec(body)) !== null) {
+      names.push(m[1]);
+      if (names.length >= maxEntries) { partial = true; break; }
+    }
+    if (names.length > 0) {
+      return { format: 'nunit', names: dedupe(names), partial, truncatedBytes };
     }
   }
 

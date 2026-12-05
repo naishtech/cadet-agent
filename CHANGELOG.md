@@ -13,6 +13,18 @@ Consumers should update `FrameworkManifest.json → frameworkVersion` in their i
 
 ## [Unreleased]
 
+### Fixed
+- **A report in NUnit 3 XML was read as unknown, so every declared test looked missing.** Unity writes
+  this document for `-testResults` on both test platforms, and its element is `test-case`, not JUnit's
+  `testcase`; `harness verify-acs` therefore refused `acceptanceCriteriaValidated` with "no test inventory
+  could be derived … (format: unknown)" for a report that held every name. `parseTestInventory` now reads
+  NUnit 3 XML before it tests for JUnit.
+- **A verification command that rewrote a bound file staled its own evidence.** The input tree hash was
+  taken before the command ran, so a test runner rewriting a tracked results document made the record
+  stale at the instant it was created, and `state transition --dry-run` refused the boundary for a record
+  the harness had just written. The hash is now recomputed after each attempt, so the record carries the
+  tree the verdict was reached on.
+
 ## [0.65.2] — 2026-11-26
 
 ### Fixed

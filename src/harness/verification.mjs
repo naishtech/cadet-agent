@@ -428,7 +428,13 @@ export async function runVerificationLoop({
 } = {}) {
   const tracker = budgets || new BudgetTracker(policy);
   const attempts = [];
-  const inputTreeHash = computeInputTreeHash(rootDir, relevantFiles);
+  // The tree hash is recomputed after each attempt: a verification command may write a
+  // file the dirty-file scan listed as an input (a test runner rewriting its own results
+  // document, for one), and a hash taken before the run makes the record stale the second
+  // the run writes that file — a record the harness itself invalidates. The record must
+  // carry the tree the verdict was reached on. This value is the pre-run hash, used by the
+  // paths that never reach a command.
+  let inputTreeHash = computeInputTreeHash(rootDir, relevantFiles);
   const criteriaHash = hashCriteria(criteria);
   const perStepLimit = maxAttemptsOverride ?? (policy?.budgets?.maxRetriesPerStep?.hard ?? 2) + 1;
 
@@ -487,6 +493,10 @@ export async function runVerificationLoop({
   for (let attempt = 1; attempt <= perStepLimit; attempt++) {
     const startedAt = now();
     const result = await runCommandImpl(command, { cwd: rootDir, timeoutMs: policy?.budgets?.maxWallClockMs?.hard, maxInlineBytes, previewBytes, artifactDir });
+    // The command has run; hash what it left. A command that rewrote a bound file was
+    // producing an output, not consuming an input, so the pre-run content is not the
+    // state this verdict attests.
+    inputTreeHash = computeInputTreeHash(rootDir, relevantFiles);
     tracker.add('toolCalls', 1);
     tracker.add('wallClockMs', result.durationMs || 0);
     // Command output counts against the output-token budget (estimated from the

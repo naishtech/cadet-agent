@@ -9,6 +9,7 @@ import {
 } from '../src/harness/verification.mjs';
 import { defaultPolicy, validatePolicy } from '../src/harness/policy.mjs';
 import { BudgetTracker } from '../src/harness/budget.mjs';
+import { computeInputTreeHash } from '../src/harness/state.mjs';
 
 const policy = defaultPolicy();
 
@@ -153,6 +154,37 @@ describe('verification — loop contract', () => {
     assert.equal(result.ok, true);
     assert.equal(result.attempts.length, 1);
     assert.equal(deps.sleeps.length, 0);
+  });
+
+  it('hashes the tree after the command, so a command that rewrites a bound file does not stale its own record', async () => {
+    // Reproduced on a consumer 2026-12-05: the Unity test gate rewrites the tracked
+    // `test-results-junit.xml`, which the default dirty-file scan had bound as an input.
+    // The hash was taken before the run, so the record was stale the moment the run wrote
+    // its report, and `state transition --dry-run` refused the boundary with
+    // "input tree hash changed since the evidence was recorded" — for a record the harness
+    // had just written. The record must hash the tree the verdict was reached on.
+    const dir = mkdtempSync(join(tmpdir(), 'cadet-verify-writes-'));
+    writeFileSync(join(dir, 'source.txt'), 'source\n', 'utf-8');
+    writeFileSync(join(dir, 'test-results.xml'), '<testsuite/>\n', 'utf-8');
+    const relevantFiles = ['source.txt', 'test-results.xml'];
+    const before = computeInputTreeHash(dir, relevantFiles);
+
+    const result = await runVerificationLoop({
+      gate: 'testsPassed', command: 'run-tests', workItemId: 'w', phase: 'implementation',
+      policy, requireRedFirst: false, rootDir: dir, relevantFiles,
+      runCommandImpl: async () => {
+        writeFileSync(join(dir, 'test-results.xml'), '<testsuite><testcase name="A"/></testsuite>\n', 'utf-8');
+        return fakeResult();
+      },
+      sleepImpl: async () => {},
+    });
+
+    const after = computeInputTreeHash(dir, relevantFiles);
+    assert.notEqual(before, after, 'the fixture must change the tree, or this test proves nothing');
+    assert.equal(result.status, 'passed');
+    assert.equal(result.finalEvidence.inputTreeHash, after,
+      'the record was hashed before the command ran, so the command makes its own evidence stale');
+    rmSync(dir, { recursive: true, force: true });
   });
 
   it('does not retry a deterministic failure', async () => {
